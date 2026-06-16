@@ -122,7 +122,7 @@ header and go through the API Gateway at `http://localhost:7777`.
 | Method | Endpoint               | Description                                   |
 |--------|------------------------|-----------------------------------------------|
 | `POST` | `/register`            | Register a new user                           |
-| `POST` | `/verify-email`        | Verify email address with token               |
+| `GET`  | `/verify-email`        | Verify email address with token               |
 | `POST` | `/resend-verification` | Resend the verification email                 |
 | `POST` | `/login`               | Login, returns access + refresh tokens        |
 | `POST` | `/refresh`             | Exchange refresh token for a new access token |
