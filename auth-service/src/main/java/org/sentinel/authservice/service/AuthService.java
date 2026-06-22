@@ -319,11 +319,18 @@ public class AuthService {
     @Transactional
     public void logout(String accessToken, String refreshToken, HttpServletRequest httpRequest) {
         try {
-            String userEmail = jwtUtil.extractUsername(accessToken);
-            User user = userService.findByEmail(userEmail);
+            User user = validateAndGetUserFromToken(accessToken);
 
-            // Blacklist the access token (prevents use until natural expiration)
-            tokenBlacklistService.blacklistToken(accessToken, user.getUserId(), "User logout");
+            // Idempotency check if already blacklisted token is used or logged out
+            if (tokenBlacklistService.isTokenBlacklistedByToken(accessToken)) {
+                log.debug("Logout called with already blacklisted token for user: {}", user.getUserId());
+                return;
+            }
+
+            // Validate refresh token is present
+            if (refreshToken == null || refreshToken.isBlank()) {
+                throw new InvalidTokenException("Refresh token is required for secure logout");
+            }
 
             // Revoke the refresh token in the database (permanent invalidation)
             try {
@@ -334,6 +341,9 @@ public class AuthService {
                         user.getUserId(), e.getMessage());
             }
 
+            // Blacklist the access token (prevents use until natural expiration)
+            tokenBlacklistService.blacklistToken(accessToken, user.getUserId(), "User logout");
+
             auditService.logAction(
                     user.getUserId(),
                     "LOGOUT",
@@ -343,6 +353,8 @@ public class AuthService {
 
             log.info("User logged out successfully: {}", user.getUserId());
 
+        } catch (LogoutException | InvalidTokenException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error during logout: {}", e.getMessage());
             throw new RuntimeException("Logout failed: " + e.getMessage());
@@ -355,8 +367,7 @@ public class AuthService {
     @Transactional
     public void logoutAllDevices(String accessToken, HttpServletRequest httpRequest) {
         try {
-            String userEmail = jwtUtil.extractUsername(accessToken);
-            User user = userService.findByEmail(userEmail);
+            User user = validateAndGetUserFromToken(accessToken);
 
             // Blacklist current access token
             tokenBlacklistService.blacklistToken(accessToken, user.getUserId(), "Logout all devices");
@@ -397,5 +408,20 @@ public class AuthService {
             return request.getRemoteAddr();
         }
         return xfHeader.split(",")[0].trim();
+    }
+
+    private User validateAndGetUserFromToken(String token) {
+        String userEmail = jwtUtil.extractUsername(token);
+        if (userEmail == null) {
+            throw new InvalidTokenException("Invalid or malformed token");
+        }
+
+        User user = userService.findByEmail(userEmail);
+
+        if (tokenBlacklistService.isTokenBlacklistedByToken(token)) {
+            throw new InvalidTokenException("Token has been revoked");
+        }
+
+        return user;
     }
 }
