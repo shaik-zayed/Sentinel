@@ -295,7 +295,7 @@ Sentinel/
 ## Known Limitations
 
 - No frontend UI -- API only (IntelliJ HTTP request files provided for testing)
-- Limited automated test coverage -- manual testing via HTTP files
+
 - Single Kafka broker with replication factor 1 -- not production-grade for high availability
 - Docker socket mount required for Nmap containers -- review security implications before deploying to production
 - NVD API used without an API key -- rate limited to 5 requests per 30 seconds; enrichment may be slow for scans with
@@ -316,4 +316,4 @@ Sentinel/
 
 ## Author
 
-**Shaik Zayed** · [LinkedIn](https://linkedin.com/in/shaik-zayed) · [Portfolio](https://shaiks.vercel.app)
+**Shaik Zayed**
