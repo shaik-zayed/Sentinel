@@ -294,8 +294,6 @@ Sentinel/
 
 ## Known Limitations
 
-- No frontend UI -- API only (IntelliJ HTTP request files provided for testing)
-
 - Single Kafka broker with replication factor 1 -- not production-grade for high availability
 - Docker socket mount required for Nmap containers -- review security implications before deploying to production
 - NVD API used without an API key -- rate limited to 5 requests per 30 seconds; enrichment may be slow for scans with
