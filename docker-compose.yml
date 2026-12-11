@@ -30,6 +30,23 @@ services:
       start_period: 120s
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    container_name: sentinel-v1-redis
+    expose:
+      - "6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - sentinel-net
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
   kafka:
     image: confluentinc/cp-kafka:latest
     container_name: sentinel-v1-kafka
@@ -150,10 +167,14 @@ services:
     depends_on:
       eureka-server:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       SERVER_PORT: "7777"
       EUREKA_SERVER_URL: "http://eureka-server:8761/eureka"
       JWT_SECRET_KEY: "${JWT_SECRET_KEY}"
+      REDIS_HOST: "redis"
+      REDIS_PORT: "6379"
     networks:
       - sentinel-net
     restart: unless-stopped
@@ -181,6 +202,8 @@ services:
         condition: service_healthy
       eureka-server:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       kafka:
         condition: service_healthy
     environment:
@@ -195,6 +218,8 @@ services:
       SMTP_HOST: "smtp4dev"
       SMTP_PORT: "25"
       ALLOWED_ORIGINS: "http://localhost:3000,http://localhost:4200,http://localhost:7777"
+      REDIS_HOST: "redis"
+      REDIS_PORT: "6379"
     networks:
       - sentinel-net
     restart: unless-stopped
@@ -332,6 +357,7 @@ volumes:
   minio-data:
   smtp4dev-data:
   kafka-data:
+  redis-data:
 
 # ===========================================================================
 # NETWORKS

@@ -24,6 +24,23 @@ services:
       start_period: 120s
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    container_name: sentinel-dev-redis
+    ports:
+      - "6379:6379"      # published in dev so we can redis-cli from the host
+    volumes:
+      - redis-dev-data:/data
+    networks:
+      - sentinel-dev-net
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
   kafka:
     image: confluentinc/cp-kafka:latest
     container_name: sentinel-dev-kafka
@@ -112,6 +129,7 @@ volumes:
   minio-dev-data:
   smtp4dev-dev-data:
   kafka-dev-data:
+  redis-dev-data:
 
 networks:
   sentinel-dev-net:
