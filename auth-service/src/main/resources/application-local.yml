@@ -39,10 +39,10 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 30s
 
-  cache:
-    type: caffeine
-    caffeine:
-      spec: expireAfterWrite = 15m
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}      # localhost, not docker hostname
+      port: ${REDIS_PORT:6379}
 
 application:
   cors:

@@ -43,10 +43,18 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 30s
 
-  cache:
-    type: caffeine
-    caffeine:
-      spec: expireAfterWrite = 15m
+
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+          max-wait: 500ms
 
 application:
   cors:
