@@ -9,6 +9,18 @@ spring:
   main:
     banner-mode: off
 
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+          max-wait: 500ms
+
   cloud:
     gateway:
       server:
@@ -16,7 +28,8 @@ spring:
           globalcors:
             corsConfigurations:
               '[/**]':
-                allowedOrigins: ${ALLOWED_ORIGINS:http://localhost:5173}
+                allowedOrigins:
+                  - ${ALLOWED_ORIGINS:http://localhost:5173}
                 allowedMethods:
                   - GET
                   - POST
