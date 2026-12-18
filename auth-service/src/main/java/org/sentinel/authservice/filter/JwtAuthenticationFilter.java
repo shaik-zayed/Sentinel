@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
+import org.sentinel.authservice.config.SecurityConfig;
 import org.sentinel.authservice.service.TokenBlacklistService;
 import org.sentinel.authservice.util.JwtUtil;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -19,14 +20,18 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
+import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
 
     private final JwtUtil jwtUtil;
     private final UserDetailsService userDetailsService;
@@ -51,19 +56,35 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        try {
-            final String jwt = authHeader.substring(7);
+        final String jwt = authHeader.substring(7);
 
-            // Check if token is blacklisted
-            String jti = jwtUtil.extractClaim(jwt, Claims::getId);
-            if (tokenBlacklistService.isTokenBlacklisted(jti)) {
-                log.warn("Attempt to use blacklisted token - JTI: {}", jti);
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        // Blacklist check runs OUTSIDE the general try/catch below and answers 503 on error.
+        // Previously an exception here fell into the catch-all: the user stayed unauthenticated
+        // (refused with a generic 401) and the log only said "authError".
+        String jti;
+        try {
+            jti = jwtUtil.extractClaim(jwt, Claims::getId);
+        } catch (JwtException | IllegalArgumentException e) {
+            jti = null; // structurally invalid token: normal JWT error handling below
+        }
+
+        if (jti != null) {
+            try {
+                if (tokenBlacklistService.isTokenBlacklisted(jti)) {
+                    log.warn("Attempt to use blacklisted token - JTI: {}", jti);
+                    writeUnauthorized(response, "Please login to access.");
+                    return;
+                }
+            } catch (Exception e) {
+                log.error("Blacklist check failed (failing closed) - JTI: {}, error: {}", jti, e.getMessage(), e);
+                response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
                 response.setContentType("application/json");
-                response.getWriter().write("{\"error\":\"Please login to access.\"}");
+                response.getWriter().write("{\"error\":\"Authentication temporarily unavailable. Please try again.\"}");
                 return;
             }
+        }
 
+        try {
             final String userEmail = jwtUtil.extractUsername(jwt);
 
             if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
@@ -92,6 +113,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private void writeUnauthorized(HttpServletResponse response, String message) throws IOException {
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json");
+        response.getWriter().write("{\"error\":\"" + message + "\"}");
     }
 
     private void authenticateUser(HttpServletRequest request, String jwt, String userEmail) {
@@ -123,15 +150,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
     }
 
+    /** Same list SecurityConfig uses, matched as path patterns (not substrings). */
     private boolean isPublicEndpoint(String path) {
-        return path.contains("/api/v1/auth/register") ||
-                path.contains("/api/v1/auth/login") ||
-                path.contains("/api/v1/auth/verify-email") ||
-                path.contains("/api/v1/auth/forgot-password") ||
-                path.contains("/api/v1/auth/reset-password") ||
-                path.contains("/actuator/health") ||
-                path.contains("/actuator/info") ||
-                path.contains("/swagger-ui") ||
-                path.contains("/v3/api-docs");
+        return Arrays.stream(SecurityConfig.PUBLIC_ENDPOINTS)
+                .anyMatch(pattern -> PATH_MATCHER.match(pattern, path));
     }
 }

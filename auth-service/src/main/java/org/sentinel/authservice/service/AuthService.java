@@ -319,13 +319,13 @@ public class AuthService {
     @Transactional
     public void logout(String accessToken, String refreshToken, HttpServletRequest httpRequest) {
         try {
-            User user = validateAndGetUserFromToken(accessToken);
-
-            // Idempotency check if already blacklisted token is used or logged out
+            // Idempotency check first.
             if (tokenBlacklistService.isTokenBlacklistedByToken(accessToken)) {
-                log.debug("Logout called with already blacklisted token for user: {}", user.getUserId());
+                log.debug("Logout replayed for an already-blacklisted token");
                 return;
             }
+
+            User user = validateAndGetUserFromToken(accessToken);
 
             // Validate refresh token is present
             if (refreshToken == null || refreshToken.isBlank()) {

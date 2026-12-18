@@ -169,16 +169,23 @@ public class JwtUtil {
         }
 
         try {
-            final String username = extractUsername(token);
+            final Claims claims = extractAllClaims(token);
+            final String username = claims.getSubject();
+            final String tokenType = claims.get(TOKEN_TYPE_CLAIM, String.class);
+
             boolean isUsernameValid = username.equals(userDetails.getUsername());
-            boolean isNotExpired = !isTokenExpired(token);
+            boolean isAccessToken = TOKEN_TYPE_ACCESS.equals(tokenType);
+            boolean isNotExpired = !claims.getExpiration().before(new Date());
 
             if (!isUsernameValid) {
                 log.warn("Token username mismatch. Expected: {}, Found: {}",
                         userDetails.getUsername(), username);
             }
+            if (!isAccessToken) {
+                log.warn("Rejected non-access token (type={}) presented for authentication", tokenType);
+            }
 
-            return isUsernameValid && isNotExpired;
+            return isUsernameValid && isAccessToken && isNotExpired;
 
         } catch (ExpiredJwtException e) {
             log.debug("Token expired for user: {}", userDetails.getUsername());
