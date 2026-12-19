@@ -91,6 +91,19 @@
             <artifactId>commons-pool2</artifactId>
         </dependency>
 
+        <!-- Bucket4j: token-bucket rate limiting backed by the same Redis.-->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-core</artifactId>
+            <version>8.20.0</version>
+        </dependency>
+        <!--bucket4j_jdk17-lettuce is a specific implementation of redis-->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-lettuce</artifactId>
+            <version>8.20.0</version>
+        </dependency>
+
         <!-- Flyway for database migrations -->
         <!--        <dependency>-->
         <!--            <groupId>org.flywaydb</groupId>-->
